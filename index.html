@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AQI Monitor India - Real-Time Air Quality Intelligence</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0e27;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .animated-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            opacity: 0.05;
+            z-index: 0;
+        }
+
+        .header {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(20px);
+            padding: 20px 50px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            font-size: 36px;
+            animation: rotate 20s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .nav {
+            display: flex;
+            gap: 10px;
+        }
+
+        .nav button {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            padding: 12px 24px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .nav button:hover {
+            background: rgba(102, 126, 234, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .nav button.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: transparent;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 30px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-section {
+            text-align: center;
+            padding: 40px 0;
+            margin-bottom: 30px;
+        }
+
+        .hero-title {
+            font-size: 48px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 15px;
+        }
+
+        .hero-subtitle {
+            font-size: 18px;
+            color: rgba(255, 255, 255, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .live-pulse {
+            width: 12px;
+            height: 12px;
+            background: #00ff88;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 20px #00ff88;
+            cursor: pointer;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 20px;
+            padding: 30px;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 60px rgba(102, 126, 234, 0.4);
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            filter: drop-shadow(0 4px 12px rgba(102, 126, 234, 0.6));
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 42px;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-subtitle {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .card-title {
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .card-icon {
+            font-size: 28px;
+        }
+
+        .filter-container {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .filter-select {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .filter-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .filter-select option {
+            background: #0f172a;
+            color: #fff;
+        }
+
+        #map {
+            height: 600px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .tabs-container {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            border-bottom: 2px solid rgba(102, 126, 234, 0.2);
+            padding-bottom: 15px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 16px;
+            cursor: pointer;
+            padding: 10px 20px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .tab-btn:hover {
+            color: #fff;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .main-section {
+            display: none;
+        }
+
+        .main-section.active {
+            display: block;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .district-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .district-grid::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .district-grid::-webkit-scrollbar-track {
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 10px;
+        }
+
+        .district-grid::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+        }
+
+        .district-card {
+            background: rgba(102, 126, 234, 0.05);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .district-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 32px rgba(102, 126, 234, 0.3);
+            border-color: #667eea;
+        }
+
+        .district-name {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        .district-aqi {
+            font-size: 32px;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .district-status {
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            display: inline-block;
+            font-weight: 600;
+        }
+
+        .aqi-good { color: #00e400; }
+        .aqi-moderate { color: #ffff00; }
+        .aqi-unhealthy { color: #ff7e00; }
+        .aqi-hazardous { color: #ff0000; }
+
+        .bg-good { background: rgba(0, 228, 0, 0.2); }
+        .bg-moderate { background: rgba(255, 255, 0, 0.2); }
+        .bg-unhealthy { background: rgba(255, 126, 0, 0.2); }
+        .bg-hazardous { background: rgba(255, 0, 0, 0.2); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 18px;
+            text-align: left;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.1);
+        }
+
+        th {
+            background: rgba(102, 126, 234, 0.1);
+            font-weight: 700;
+            color: #667eea;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        tr {
+            transition: all 0.3s ease;
+        }
+
+        tr:hover {
+            background: rgba(102, 126, 234, 0.05);
+            transform: scale(1.01);
+        }
+
+        .trend-up {
+            color: #ff4444;
+        }
+
+        .trend-down {
+            color: #00ff88;
+        }
+
+        .alert-banner {
+            background: linear-gradient(135deg, rgba(255, 68, 68, 0.2) 0%, rgba(255, 126, 0, 0.2) 100%);
+            border: 1px solid rgba(255, 68, 68, 0.4);
+            border-radius: 16px;
+            padding: 20px 30px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .alert-icon {
+            font-size: 36px;
+            animation: pulse 2s infinite;
+        }
+
+        .alert-content h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .alert-content p {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+        }
+
+        .chart-container {
+            height: 350px;
+            position: relative;
+        }
+
+        canvas {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .calendar-day {
+            background: rgba(102, 126, 234, 0.05);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .calendar-day:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+        }
+
+        .calendar-date {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 8px;
+        }
+
+        .calendar-aqi {
+            font-size: 24px;
+            font-weight: 800;
+        }
+
+        @media (max-width: 1200px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 20px;
+                padding: 20px;
+            }
+            .nav {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .hero-title {
+                font-size: 32px;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="animated-bg"></div>
+    
+    <div class="header">
+        <div class="logo">
+            <span class="logo-icon">🌍</span>
+            AQI Monitor India
+        </div>
+        <div class="nav">
+            <button class="active" data-tab="overview">Overview</button>
+            <button data-tab="states">States</button>
+            <button data-tab="predictions">Predictions</button>
+            <button data-tab="analytics">Analytics</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="hero-section">
+            <h1 class="hero-title">Real-Time Air Quality Intelligence</h1>
+            <p class="hero-subtitle">
+                <span class="live-pulse"></span>
+                Monitoring 28 States • 739 Districts • 4,000+ Regions • 15,000+ Toll Gates
+            </p>
+        </div>
+
+        <!-- Overview Section -->
+        <div id="overviewSection" class="main-section active">
+            <div id="alertBanner" class="alert-banner">
+                <div class="alert-icon">⚠️</div>
+                <div class="alert-content">
+                    <h3>National Air Quality Alert</h3>
+                    <p id="alertText">Loading alerts...</p>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">🌐</div>
+                    <div class="stat-label">National AQI</div>
+                    <div class="stat-value" id="nationalAQI">--</div>
+                    <div class="stat-subtitle">Average across India</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏭</div>
+                    <div class="stat-label">Industries</div>
+                    <div class="stat-value" id="totalIndustries">--</div>
+                    <div class="stat-subtitle">Registered nationwide</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🚗</div>
+                    <div class="stat-label">Vehicles (24h)</div>
+                    <div class="stat-value" id="totalVehicles">--</div>
+                    <div class="stat-subtitle">Interstate movement</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📍</div>
+                    <div class="stat-label">Critical Zones</div>
+                    <div class="stat-value" id="criticalZones">--</div>
+                    <div class="stat-subtitle">AQI > 200</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-label">Tomorrow</div>
+                    <div class="stat-value" id="tomorrowAQI">--</div>
+                    <div class="stat-subtitle">Predicted avg AQI</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-label">Monthly Trend</div>
+                    <div class="stat-value" id="monthlyTrend">--</div>
+                    <div class="stat-subtitle">vs last month</div>
+                </div>
+            </div>
+
+            <div class="main-grid">
+                <div class="glass-card full-width">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span class="card-icon">🗺️</span>
+                            Live AQI Map - Pan India
+                        </div>
+                        <div class="filter-container">
+                            <select class="filter-select" id="regionFilter" onchange="updateMap()">
+                                <option value="all">All Regions</option>
+                                <option value="north">North India</option>
+                                <option value="south">South India</option>
+                                <option value="east">East India</option>
+                                <option value="west">West India</option>
+                                <option value="central">Central India</option>
+                                <option value="northeast">Northeast India</option>
+                            </select>
+                            <select class="filter-select" id="layerFilter" onchange="updateMap()">
+                                <option value="cities">Major Cities</option>
+                                <option value="districts">All Districts</option>
+                                <option value="regions">Micro Regions</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="map"></div>
+                </div>
+
+                <div class="glass-card full-width">
+                    <div class="card-title">
+                        <span class="card-icon">🚦</span>
+                        Interstate Vehicle Tracking (Live)
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table id="vehicleTable">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Vehicle ID</th>
+                                    <th>Type</th>
+                                    <th>From State</th>
+                                    <th>To State</th>
+                                    <th>Toll Gate</th>
+                                    <th>AQI Impact</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vehicleTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- States Section -->
+        <div id="statesSection" class="main-section">
+            <div class="main-grid">
+                <div class="glass-card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span class="card-icon">🏛️</span>
+                            State-wise Breakdown
+                        </div>
+                        <select class="filter-select" id="stateSelect" onchange="loadDistrictData()">
+                            <option value="">Select State</option>
+                        </select>
+                    </div>
+                    <div class="district-grid" id="districtGrid">
+                        <p style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px;">Select a state to view districts</p>
+                    </div>
+                </div>
+
+                <div class="glass-card full-width">
+                    <div class="card-title">
+                        <span class="card-icon">📋</span>
+                        Comprehensive State Data
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table id="stateTable">
+                            <thead>
+                                <tr>
+                                    <th>State/UT</th>
+                                    <th>Capital AQI</th>
+                                    <th>Districts</th>
+                                    <th>Avg AQI</th>
+                                    <th>Industries</th>
+                                    <th>Vehicles (24h)</th>
+                                    <th>Tomorrow</th>
+                                    <th>Trend</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stateTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Predictions Section -->
+        <div id="predictionsSection" class="main-section">
+            <div class="main-grid">
+                <div class="glass-card">
+                    <div class="card-title">
+                        <span class="card-icon">📊</span>
+                        AQI Predictions
+                    </div>
+                    <div class="tabs-container">
+                        <button class="tab-btn active" data-pred="daily">7 Days</button>
+                        <button class="tab-btn" data-pred="weekly">4 Weeks</button>
+                        <button class="tab-btn" data-pred="monthly">12 Months</button>
+                    </div>
+                    <div id="dailyTab" class="tab-content active">
+                        <div class="chart-container">
+                            <canvas id="dailyChart"></canvas>
+                        </div>
+                    </div>
+                    <div id="weeklyTab" class="tab-content">
+                        <div class="chart-container">
+                            <canvas id="weeklyChart"></canvas>
+                        </div>
+                    </div>
+                    <div id="monthlyTab" class="tab-content">
+                        <div class="chart-container">
+                            <canvas id="monthlyChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card full-width">
+                    <div class="card-title">
+                        <span class="card-icon">📅</span>
+                        Monthly AQI Calendar
+                    </div>
+                    <div class="calendar-grid" id="calendarGrid"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Section -->
+        <div id="analyticsSection" class="main-section">
+            <div class="main-grid">
+                <div class="glass-card">
+                    <div class="card-title">
+                        <span class="card-icon">📈</span>
+                        Industry-wise Pollution Analysis
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="industryChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass-card">
+                    <div class="card-title">
+                        <span class="card-icon">🚛</span>
+                        Vehicle Type Distribution
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="vehicleTypeChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass-card full-width">
+                    <div class="card-title">
+                        <span class="card-icon">🔥</span>
+                        Top 10 Most Polluted Regions
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Region</th>
+                                    <th>State</th>
+                                    <th>Current AQI</th>
+                                    <th>7-Day Avg</th>
+                                    <th>Main Contributors</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topPollutedBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="glass-card full-width">
+                    <div class="card-title">
+                        <span class="card-icon">🌟</span>
+                        Best Performing Regions (Low AQI)
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Region</th>
+                                    <th>State</th>
+                                    <th>Current AQI</th>
+                                    <th>7-Day Avg</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bestRegionsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>

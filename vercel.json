@@ -1,0 +1,11 @@
+{
+  "buildCommand": "npm install",
+  "devCommand": "npm run dev",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    }
+  ]
+}
